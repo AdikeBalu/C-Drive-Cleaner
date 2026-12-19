@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="C Drive Cleaner logo">
+  <defs>
+    <linearGradient id="cRingGrad" x1="128" y1="36" x2="176" y2="212" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#3B82F6"/>
+      <stop offset="35%" stop-color="#4C8DF6"/>
+      <stop offset="68%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#4ADE80"/>
+    </linearGradient>
+    <linearGradient id="tileGrad" x1="0" y1="0" x2="256" y2="256" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#222326"/>
+      <stop offset="100%" stop-color="#171719"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Rounded dark container -->
+  <rect x="8" y="8" width="240" height="240" rx="54" fill="url(#tileGrad)" stroke="#2C2D30" stroke-width="2"/>
+
+  <!-- Segmented C-Ring Gauge (outer r=82, inner r=50, center=128,128) -->
+  <g fill="url(#cRingGrad)">
+    <!-- Top-right arc: -88° to -43° -->
+    <path d="M 131.0 46.1 A 82 82 0 0 1 188.0 72.1 L 164.6 93.9 A 50 50 0 0 0 129.8 78.0 Z"/>
+    <!-- Upper-left arc: -133° to -92° -->
+    <path d="M 72.1 68.0 A 82 82 0 0 1 125.1 46.1 L 126.3 78.0 A 50 50 0 0 0 93.9 91.4 Z"/>
+    <!-- Mid-upper-left arc: -178° to -137° -->
+    <path d="M 46.1 125.1 A 82 82 0 0 1 68.0 72.1 L 91.4 93.9 A 50 50 0 0 0 78.0 126.3 Z"/>
+    <!-- Mid-lower-left arc: 137° to 178° -->
+    <path d="M 68.0 183.9 A 82 82 0 0 1 46.1 130.9 L 78.0 129.7 A 50 50 0 0 0 91.4 162.1 Z"/>
+    <!-- Lower-left arc: 92° to 133° -->
+    <path d="M 125.1 209.9 A 82 82 0 0 1 72.1 188.0 L 93.9 164.6 A 50 50 0 0 0 126.3 178.0 Z"/>
+    <!-- Bottom-right arc (dissolving edge): 43° to 88° -->
+    <path d="M 188.0 183.9 A 82 82 0 0 1 131.0 209.9 L 129.8 178.0 A 50 50 0 0 0 164.6 162.1 Z"/>
+  </g>
+
+  <!-- Dissolving cache pixels at the bottom-right tip -->
+  <g fill="#4ADE80">
+    <rect x="176" y="160" width="8" height="8" rx="1.2" opacity="0.95"/>
+    <rect x="187" y="154" width="6" height="6" rx="1" opacity="0.85"/>
+    <rect x="195" y="164" width="5" height="5" rx="0.8" opacity="0.7"/>
+    <rect x="184" y="170" width="7" height="7" rx="1" opacity="0.9"/>
+    <rect x="196" y="175" width="4" height="4" rx="0.6" opacity="0.55"/>
+    <rect x="204" y="158" width="4" height="4" rx="0.6" opacity="0.5"/>
+    <rect x="192" y="145" width="4" height="4" rx="0.6" opacity="0.5"/>
+    <rect x="203" y="149" width="3" height="3" rx="0.5" opacity="0.35"/>
+    <rect x="210" y="166" width="3" height="3" rx="0.5" opacity="0.3"/>
+  </g>
+</svg>

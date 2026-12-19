@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="logo.svg" width="84" height="84" alt="C: Drive Cache Cleaner logo" />
+</p>
+
 # C: Drive Cache Cleaner
 
 A lightweight, local-first, on-demand Windows desktop utility for reclaiming C: drive space safely on constrained-storage machines. Built with the **Python 3 standard library** and a responsive **dark-mode HTML/CSS/JS UI** that auto-launches in Edge or Chrome app mode—with **zero background daemons** and **zero required dependencies**.
