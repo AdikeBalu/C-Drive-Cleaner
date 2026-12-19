@@ -1,0 +1,2244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>C: Drive Cache Cleaner</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #181819;
+    --chrome: #111112;
+    --surface: #202022;
+    --surface-elev: #252629;
+    --hover: #26272B;
+    --border: #2C2D30;
+    --border-strong: #3A3B40;
+    --text: #F2F2F4;
+    --muted: #92959E;
+    --subtle: #6D7078;
+    --accent: #4C8DF6;
+    --accent-soft: rgba(76, 141, 246, 0.14);
+    --safe-bg: #143322;
+    --safe-border: rgba(74, 222, 128, 0.28);
+    --safe-fg: #4ADE80;
+    --caution-bg: #362710;
+    --caution-border: rgba(251, 191, 36, 0.30);
+    --caution-fg: #FBBF24;
+    --red-bg: #38181B;
+    --red-border: rgba(248, 113, 113, 0.30);
+    --red-fg: #F87171;
+    --radius: 12px;
+    --radius-sm: 8px;
+    --font-sans: "Inter", "Geist", "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-sans);
+    font-size: 13.5px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  .app {
+    display: grid;
+    grid-template-columns: 238px minmax(0, 1fr);
+    height: 100vh;
+    overflow: hidden;
+    transition: grid-template-columns 0.18s ease;
+  }
+  .app.collapsed {
+    grid-template-columns: 64px minmax(0, 1fr);
+  }
+
+  /* Sidebar */
+  .sidebar {
+    background: var(--chrome);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    padding: 14px 12px;
+    gap: 4px;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 4px 4px 14px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 10px;
+  }
+  .brand-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+  .brand-icon {
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
+    background: var(--accent);
+    display: grid;
+    place-items: center;
+    color: #fff;
+    font-weight: 800;
+    font-size: 13px;
+    letter-spacing: -0.02em;
+    flex-shrink: 0;
+    box-shadow: 0 2px 10px rgba(76, 141, 246, 0.28);
+  }
+  .brand h1 {
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    color: var(--text);
+    white-space: nowrap;
+  }
+  .sidebar-toggle {
+    width: 28px;
+    height: 28px;
+    border-radius: var(--radius-sm);
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--muted);
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+  }
+  .sidebar-toggle:hover {
+    background: var(--surface);
+    color: var(--text);
+    border-color: var(--border);
+  }
+  .sidebar-toggle svg {
+    width: 15px;
+    height: 15px;
+    transition: transform 0.18s ease;
+  }
+
+  .app.collapsed .sidebar { padding: 14px 8px; }
+  .app.collapsed .brand { justify-content: center; padding: 4px 0 12px; flex-direction: column; gap: 8px; }
+  .app.collapsed .brand-left h1,
+  .app.collapsed .nav-label,
+  .app.collapsed .nav-count,
+  .app.collapsed .sidebar-footer { display: none; }
+  .app.collapsed .nav-btn { justify-content: center; padding: 9px 0; }
+  .app.collapsed .nav-left { gap: 0; }
+  .app.collapsed .sidebar-toggle svg { transform: rotate(180deg); }
+
+  .nav-group {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .nav-btn {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    background: transparent;
+    border: 1px solid transparent;
+    color: var(--muted);
+    padding: 9px 10px;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    font-family: var(--font-sans);
+    font-size: 13px;
+    font-weight: 500;
+    text-align: left;
+    transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+    white-space: nowrap;
+  }
+  .nav-left {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 0;
+    overflow: hidden;
+  }
+  .nav-left svg {
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+    opacity: 0.78;
+    transition: color 0.14s ease, opacity 0.14s ease;
+  }
+  .nav-btn:hover { background: var(--surface); color: var(--text); }
+  .nav-btn.active {
+    background: var(--surface-elev);
+    color: var(--text);
+    border-color: var(--border-strong);
+  }
+  .nav-btn.active svg { color: var(--accent); opacity: 1; }
+  .nav-count {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: #1A1A1D;
+    color: var(--muted);
+    border: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .nav-btn.active .nav-count {
+    color: var(--accent);
+    background: var(--accent-soft);
+    border-color: rgba(76, 141, 246, 0.30);
+  }
+
+  .sidebar-footer {
+    margin-top: auto;
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .mode-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 8px;
+    border-radius: var(--radius-sm);
+    font-size: 12px;
+    color: var(--muted);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    gap: 8px;
+  }
+  .mode-pill {
+    font-size: 10.5px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--safe-bg);
+    color: var(--safe-fg);
+    border: 1px solid var(--safe-border);
+    white-space: nowrap;
+  }
+
+  /* Main Area */
+  .main {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .topbar {
+    background: var(--chrome);
+    border-bottom: 1px solid var(--border);
+    padding: 12px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px 18px;
+    flex-shrink: 0;
+  }
+  .disk-wrap {
+    flex: 1 1 260px;
+    max-width: 440px;
+    min-width: 210px;
+  }
+  .disk-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+    font-size: 12px;
+    margin-bottom: 6px;
+  }
+  .disk-meta strong { color: var(--text); font-weight: 600; }
+  .disk-meta span { color: var(--muted); font-size: 11.5px; }
+  .bar-track {
+    height: 7px;
+    background: var(--surface);
+    border-radius: 999px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+  }
+  .bar-fill {
+    height: 100%;
+    background: var(--accent);
+    width: 0%;
+    transition: width 0.35s ease;
+  }
+  .bar-fill.warn { background: var(--caution-fg); }
+  .bar-fill.crit { background: var(--red-fg); }
+
+  .top-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 7px 13px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    font-family: var(--font-sans);
+    font-size: 12.5px;
+    font-weight: 500;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background 0.14s ease, border-color 0.14s ease, opacity 0.14s ease, transform 0.08s ease;
+  }
+  .btn svg { width: 14px; height: 14px; flex-shrink: 0; }
+  .btn:hover:not(:disabled) { background: var(--hover); border-color: var(--border-strong); }
+  .btn:active:not(:disabled) { transform: translateY(1px); }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .btn-primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+    font-weight: 600;
+  }
+  .btn-primary:hover:not(:disabled) { background: #3D7EE8; border-color: #3D7EE8; }
+  .btn-danger {
+    background: var(--red-bg);
+    border-color: var(--red-border);
+    color: var(--red-fg);
+    font-weight: 600;
+  }
+  .btn-danger:hover:not(:disabled) { background: #481E22; border-color: rgba(248, 113, 113, 0.5); }
+  .btn-caution {
+    background: var(--caution-bg);
+    border-color: var(--caution-border);
+    color: var(--caution-fg);
+    font-weight: 600;
+  }
+  .btn-sm { padding: 4.5px 9px; font-size: 11.5px; }
+  .btn-ghost { background: transparent; border-color: transparent; color: var(--muted); }
+  .btn-ghost:hover:not(:disabled) { background: var(--hover); color: var(--text); border-color: var(--border); }
+
+  /* Progress Banner */
+  .progress-bar-wrap {
+    display: none;
+    background: #141A24;
+    border-bottom: 1px solid rgba(76, 141, 246, 0.28);
+    padding: 10px 24px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    flex-shrink: 0;
+  }
+  .progress-bar-wrap.active { display: flex; }
+  .progress-info { flex: 1; min-width: 0; }
+  .progress-text { font-size: 12px; color: var(--text); margin-bottom: 5px; display: flex; justify-content: space-between; }
+  .progress-path { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-family: var(--font-mono); margin-top: 3px; }
+
+  /* Content */
+  .content {
+    flex: 1;
+    overflow-y: auto;
+    padding: 24px 24px 92px;
+  }
+
+  .section-head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+    gap: 12px;
+  }
+  .section-head h2 {
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    line-height: 1.2;
+  }
+  .section-head .sub { font-size: 12.5px; color: var(--muted); margin-top: 3px; }
+
+  /* KPI cards */
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+  .kpi {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px 16px;
+    transition: border-color 0.14s ease;
+  }
+  .kpi:hover { border-color: var(--border-strong); }
+  .kpi-label { font-size: 12px; color: var(--muted); font-weight: 500; margin-bottom: 6px; }
+  .kpi-val {
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -0.028em;
+    line-height: 1.15;
+  }
+  .kpi-sub { font-size: 11.5px; color: var(--subtle); margin-top: 4px; }
+  .kpi-val.safe { color: var(--safe-fg); }
+  .kpi-val.caution { color: var(--caution-fg); }
+  .kpi-val.accent { color: var(--accent); }
+
+  /* Filter Toolbar */
+  .toolbar {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 10px 12px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  .pills { display: flex; flex-wrap: wrap; gap: 6px; }
+  .pill {
+    padding: 5px 11px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--muted);
+    font-family: var(--font-sans);
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.14s ease;
+    white-space: nowrap;
+  }
+  .pill:hover { color: var(--text); border-color: var(--border-strong); }
+  .pill.active {
+    background: var(--accent-soft);
+    border-color: rgba(76, 141, 246, 0.45);
+    color: var(--accent);
+    font-weight: 600;
+  }
+  .toolbar-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    flex: 1 1 240px;
+    justify-content: flex-end;
+  }
+  .search-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    min-width: 190px;
+    width: 100%;
+    max-width: 270px;
+  }
+  .search-input {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: var(--radius-sm);
+    padding: 6.5px 52px 6.5px 11px;
+    font-family: var(--font-sans);
+    font-size: 12.5px;
+    width: 100%;
+    outline: none;
+    transition: border-color 0.14s ease, box-shadow 0.14s ease;
+  }
+  .search-input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px rgba(76, 141, 246, 0.16);
+  }
+  .search-kbd {
+    position: absolute;
+    right: 8px;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--subtle);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 1px 5px;
+    pointer-events: none;
+  }
+  .search-clear {
+    position: absolute;
+    right: 6px;
+    width: 20px;
+    height: 20px;
+    border: none;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--muted);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-size: 15px;
+    line-height: 1;
+    transition: background 0.12s ease, color 0.12s ease;
+  }
+  .search-clear:hover { background: var(--surface-elev); color: var(--text); }
+  .search-wrap.has-value .search-clear { display: inline-flex; }
+  .search-wrap.has-value .search-kbd { display: none; }
+  .kpi.clickable { cursor: pointer; }
+  .kpi.clickable:hover { border-color: var(--accent); background: #232428; }
+  .sort-ind { color: var(--accent); margin-left: 4px; font-size: 10px; }
+
+  /* Table */
+  .table-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow-x: auto;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    min-width: 720px;
+  }
+  th, td {
+    padding: 11px 13px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+    vertical-align: middle;
+  }
+  th {
+    background: #1B1B1D;
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    user-select: none;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  th.no-sort { cursor: default; }
+  th:not(.no-sort):hover { color: var(--text); }
+  tbody tr { transition: background 0.12s ease; }
+  tbody tr:hover { background: var(--hover); }
+  tbody tr:last-child td { border-bottom: none; }
+
+  .mono { font-family: var(--font-mono); font-size: 11.5px; }
+  .path-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 2px;
+    max-width: 420px;
+  }
+  .path-text {
+    color: var(--muted);
+    font-size: 11.5px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+  }
+  .copy-btn {
+    border: none;
+    background: transparent;
+    color: var(--subtle);
+    cursor: pointer;
+    padding: 2px;
+    border-radius: 4px;
+    display: inline-flex;
+    flex-shrink: 0;
+  }
+  .copy-btn:hover { color: var(--text); background: var(--surface-elev); }
+  .copy-btn svg { width: 13px; height: 13px; }
+
+  .name-main { font-weight: 600; color: var(--text); font-size: 13px; }
+  .reason-text { font-size: 11.5px; color: var(--subtle); margin-top: 2px; max-width: 420px; }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2.5px 9px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .badge-safe { background: var(--safe-bg); color: var(--safe-fg); border: 1px solid var(--safe-border); }
+  .badge-caution { background: var(--caution-bg); color: var(--caution-fg); border: 1px solid var(--caution-border); }
+  .badge-red { background: var(--red-bg); color: var(--red-fg); border: 1px solid var(--red-border); }
+  .badge-tag {
+    background: #1A1A1D;
+    color: var(--muted);
+    border: 1px solid var(--border);
+    font-weight: 500;
+    margin-left: 6px;
+    font-size: 10.5px;
+    padding: 1px 7px;
+  }
+
+  .delta-pos { color: var(--caution-fg); font-size: 11.5px; font-weight: 500; }
+  .delta-neg { color: var(--safe-fg); font-size: 11.5px; font-weight: 500; }
+  .delta-zero { color: var(--subtle); font-size: 11.5px; }
+
+  input[type="checkbox"] {
+    width: 15px;
+    height: 15px;
+    accent-color: var(--accent);
+    cursor: pointer;
+    vertical-align: middle;
+  }
+  input[type="checkbox"]:disabled { cursor: not-allowed; opacity: 0.4; }
+
+  /* Empty state */
+  .empty {
+    background: var(--surface);
+    border: 1px dashed var(--border-strong);
+    border-radius: var(--radius);
+    padding: 52px 24px;
+    text-align: center;
+  }
+  .empty h3 { font-size: 17px; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 6px; }
+  .empty p { color: var(--muted); font-size: 13px; max-width: 440px; margin: 0 auto 18px; }
+
+  /* Sticky Action Bar */
+  .sticky-bar {
+    position: fixed;
+    bottom: 0;
+    left: 238px;
+    right: 0;
+    background: rgba(17, 17, 18, 0.96);
+    backdrop-filter: blur(8px);
+    border-top: 1px solid var(--border-strong);
+    padding: 11px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px 14px;
+    z-index: 20;
+    transform: translateY(105%);
+    transition: transform 0.2s ease, left 0.18s ease;
+  }
+  .app.collapsed .sticky-bar { left: 64px; }
+  .sticky-bar.visible { transform: translateY(0); }
+  .sticky-summary { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+  .sticky-meta { font-size: 12px; color: var(--muted); }
+
+  /* Modals */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.72);
+    display: none;
+    place-items: center;
+    z-index: 100;
+    padding: 16px;
+  }
+  .modal-backdrop.open { display: grid; }
+  .modal {
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    border-radius: 14px;
+    width: 100%;
+    max-width: 640px;
+    max-height: 86vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    box-shadow: 0 28px 70px rgba(0, 0, 0, 0.6);
+  }
+  .modal-head {
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+  }
+  .modal-head h3 { font-size: 16px; font-weight: 700; letter-spacing: -0.02em; }
+  .modal-body {
+    padding: 18px 20px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .modal-foot {
+    padding: 12px 20px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 8px;
+    background: #1B1B1D;
+  }
+  .warn-box {
+    background: var(--caution-bg);
+    border: 1px solid var(--caution-border);
+    color: var(--caution-fg);
+    border-radius: var(--radius-sm);
+    padding: 10px 12px;
+    font-size: 12.5px;
+  }
+  .err-box {
+    background: var(--red-bg);
+    border: 1px solid var(--red-border);
+    color: var(--red-fg);
+    border-radius: var(--radius-sm);
+    padding: 10px 12px;
+    font-size: 12.5px;
+  }
+  .dry-list {
+    max-height: 240px;
+    overflow-y: auto;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--bg);
+  }
+  .dry-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 9px 11px;
+    border-bottom: 1px solid var(--border);
+    font-size: 12px;
+  }
+  .dry-row:last-child { border-bottom: none; }
+
+  textarea.rules-editor {
+    width: 100%;
+    min-height: 360px;
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 12px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    line-height: 1.5;
+    resize: vertical;
+  }
+
+  .toast {
+    position: fixed;
+    top: 16px;
+    right: 20px;
+    background: var(--surface-elev);
+    border: 1px solid var(--border-strong);
+    color: var(--text);
+    padding: 10px 15px;
+    border-radius: var(--radius-sm);
+    font-size: 12.5px;
+    font-weight: 500;
+    box-shadow: 0 14px 34px rgba(0, 0, 0, 0.5);
+    z-index: 200;
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(-6px);
+    transition: opacity 0.18s ease, transform 0.18s ease;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* Responsive Breakpoints */
+  @media (max-width: 1080px) {
+    .app { grid-template-columns: 206px minmax(0, 1fr); }
+    .sticky-bar { left: 206px; }
+    .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .content { padding: 20px 18px 92px; }
+    .topbar { padding: 12px 18px; }
+  }
+
+  @media (max-width: 780px) {
+    .app {
+      grid-template-columns: 1fr;
+      grid-template-rows: auto 1fr;
+    }
+    .sidebar {
+      border-right: none;
+      border-bottom: 1px solid var(--border);
+      padding: 10px 12px;
+      flex-direction: row;
+      align-items: center;
+      gap: 10px;
+      overflow-x: auto;
+    }
+    .brand {
+      border-bottom: none;
+      margin-bottom: 0;
+      padding: 0 10px 0 2px;
+      border-right: 1px solid var(--border);
+    }
+    .brand span { display: none; }
+    .nav-group {
+      flex-direction: row;
+      gap: 4px;
+    }
+    .nav-btn { width: auto; padding: 7px 10px; font-size: 12.5px; }
+    .sidebar-footer { display: none; }
+    .sticky-bar { left: 0; padding: 10px 14px; }
+    .content { padding: 16px 14px 96px; }
+    .topbar { padding: 10px 14px; }
+    .toolbar-right { justify-content: flex-start; }
+    .search-input { max-width: none; }
+  }
+
+  @media (max-width: 520px) {
+    .kpi-grid { grid-template-columns: 1fr; }
+    .section-head h2 { font-size: 19px; }
+    .top-actions { width: 100%; }
+    .top-actions .btn { flex: 1; }
+  }
+
+  /* Top 5 Space Hogs mini-bar */
+  .hogs-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 13px 16px;
+    margin-bottom: 14px;
+    display: none;
+  }
+  .hogs-card.visible { display: block; }
+  .hogs-title {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    margin-bottom: 10px;
+  }
+  .hog-row {
+    display: grid;
+    grid-template-columns: minmax(120px, 210px) 1fr 78px;
+    align-items: center;
+    gap: 10px;
+    padding: 4px 0;
+    cursor: pointer;
+    border-radius: 6px;
+    transition: background 0.12s ease;
+  }
+  .hog-row:hover { background: var(--hover); }
+  .hog-name {
+    font-size: 12.5px;
+    font-weight: 500;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    padding-left: 4px;
+  }
+  .hog-track {
+    height: 7px;
+    background: var(--bg);
+    border-radius: 999px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+  }
+  .hog-fill { height: 100%; border-radius: 999px; }
+  .hog-fill.safe { background: var(--safe-fg); }
+  .hog-fill.caution { background: var(--caution-fg); }
+  .hog-size {
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    color: var(--muted);
+    text-align: right;
+    padding-right: 4px;
+  }
+
+  .row-actions { display: flex; align-items: center; gap: 5px; }
+  .icon-btn {
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--muted);
+    cursor: pointer;
+    transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+  }
+  .icon-btn:hover { background: var(--hover); color: var(--text); border-color: var(--border-strong); }
+  .icon-btn svg { width: 13.5px; height: 13.5px; }
+  .icon-btn.spinning svg { animation: spin 0.7s linear infinite; }
+  @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+  .hist-row { cursor: pointer; }
+  .hist-detail { display: none; background: #161618; }
+  .hist-detail.open { display: table-row; }
+  .hist-detail-inner { padding: 10px 14px; font-size: 12px; display: flex; flex-direction: column; gap: 6px; }
+  .hist-chip {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 4px 8px;
+    border-radius: 6px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    font-family: var(--font-mono);
+    font-size: 11px;
+  }
+  .hist-chip.err { border-color: var(--red-border); color: var(--red-fg); }
+
+  .rb-box {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 7px 8px;
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    font-size: 11.5px;
+  }
+  .rb-box strong { color: var(--text); font-family: var(--font-mono); }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; animation: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="app" id="app-root">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-left">
+        <div class="brand-icon">C:</div>
+        <h1>Cache Cleaner</h1>
+      </div>
+      <button class="sidebar-toggle" id="sidebar-toggle" onclick="toggleSidebar()" title="Collapse sidebar" aria-label="Toggle sidebar">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+      </button>
+    </div>
+
+    <div class="nav-group">
+      <button class="nav-btn active" data-tab="scanner" title="Overview" onclick="switchTab('scanner')">
+        <span class="nav-left">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+          <span class="nav-label">Overview</span>
+        </span>
+        <span class="nav-count" id="cnt-scanner">0</span>
+      </button>
+
+      <button class="nav-btn" data-tab="updates" title="Old Updates" onclick="switchTab('updates')">
+        <span class="nav-left">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span class="nav-label">Old Updates</span>
+        </span>
+        <span class="nav-count" id="cnt-updates">0</span>
+      </button>
+
+      <button class="nav-btn" data-tab="topfiles" title="Largest Files" onclick="switchTab('topfiles')">
+        <span class="nav-left">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+          <span class="nav-label">Largest Files</span>
+        </span>
+        <span class="nav-count" id="cnt-topfiles">0</span>
+      </button>
+
+      <button class="nav-btn" data-tab="apps" title="Installed Apps" onclick="switchTab('apps')">
+        <span class="nav-left">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
+          <span class="nav-label">Installed Apps</span>
+        </span>
+        <span class="nav-count" id="cnt-apps">0</span>
+      </button>
+
+      <button class="nav-btn" data-tab="rules" title="History" onclick="switchTab('rules')">
+        <span class="nav-left">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg>
+          <span class="nav-label">History</span>
+        </span>
+      </button>
+    </div>
+
+    <div class="sidebar-footer">
+      <div class="rb-box">
+        <div>
+          <div style="color:var(--muted); font-size:10.5px;">Recycle Bin</div>
+          <strong id="rb-size">—</strong>
+        </div>
+        <button class="btn btn-sm" id="btn-empty-rb" onclick="openEmptyBinModal()">Empty</button>
+      </div>
+      <div class="mode-row">
+        <span>Safe items</span>
+        <span class="mode-pill">Perm Delete</span>
+      </div>
+      <div class="mode-row">
+        <span>Review First</span>
+        <span class="mode-pill" style="background:var(--caution-bg); color:var(--caution-fg); border-color:var(--caution-border);">Recycle Bin</span>
+      </div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div class="disk-wrap">
+        <div class="disk-meta">
+          <strong id="disk-title">C: Drive</strong>
+          <span id="disk-stats">—</span>
+        </div>
+        <div class="bar-track">
+          <div class="bar-fill" id="disk-bar"></div>
+        </div>
+      </div>
+      <div class="top-actions">
+        <button class="btn" id="btn-dev-preset" onclick="selectDevCachesPreset()">Dev Caches</button>
+        <button class="btn" id="btn-full-scan" onclick="startScan('full')">Full C: Scan</button>
+        <button class="btn btn-primary" id="btn-quick-scan" onclick="startScan('quick')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          Quick Scan
+        </button>
+      </div>
+    </header>
+
+    <div class="progress-bar-wrap" id="progress-wrap">
+      <div class="progress-info">
+        <div class="progress-text">
+          <span id="progress-msg">Scanning...</span>
+          <span id="progress-pct">0%</span>
+        </div>
+        <div class="bar-track">
+          <div class="bar-fill" id="progress-fill" style="width: 0%;"></div>
+        </div>
+        <div class="progress-path" id="progress-path"></div>
+      </div>
+      <button class="btn btn-sm" onclick="cancelScan()">Stop</button>
+    </div>
+
+    <div class="content">
+      <!-- TAB 1: OVERVIEW -->
+      <section class="tab-panel active" id="tab-scanner">
+        <div class="section-head">
+          <div>
+            <h2>Storage Overview</h2>
+            <div class="sub" id="scan-meta">No scan yet. Click Quick Scan to inspect your C: drive.</div>
+          </div>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi clickable" onclick="setFilter('safe')" title="Filter to Safe items">
+            <div class="kpi-label">Safe to Clean</div>
+            <div class="kpi-val safe" id="kpi-safe">—</div>
+            <div class="kpi-sub">Deleted permanently</div>
+          </div>
+          <div class="kpi clickable" onclick="setFilter('caution')" title="Filter to Review First items">
+            <div class="kpi-label">Review First</div>
+            <div class="kpi-val caution" id="kpi-caution">—</div>
+            <div class="kpi-sub">Sent to Recycle Bin</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">New Since Last Scan</div>
+            <div class="kpi-val accent" id="kpi-delta">—</div>
+            <div class="kpi-sub" id="kpi-prev-ts">First snapshot</div>
+          </div>
+          <div class="kpi clickable" onclick="switchTab('apps')" title="Open Installed Apps tab">
+            <div class="kpi-label">Apps Found</div>
+            <div class="kpi-val" id="kpi-apps">—</div>
+            <div class="kpi-sub" id="kpi-orphans">Installed &amp; leftovers</div>
+          </div>
+        </div>
+
+        <div class="hogs-card" id="top-hogs-card">
+          <div class="hogs-title">Top 5 Space Hogs</div>
+          <div id="top-hogs-body"></div>
+        </div>
+
+        <div class="toolbar">
+          <div class="pills" id="filter-pills">
+            <button class="pill active" data-filter="all" onclick="setFilter('all')">All</button>
+            <button class="pill" data-filter="safe" onclick="setFilter('safe')">Safe</button>
+            <button class="pill" data-filter="caution" onclick="setFilter('caution')">Review First</button>
+            <button class="pill" data-filter="red" onclick="setFilter('red')">Protected</button>
+            <button class="pill" data-filter="ai" onclick="setFilter('ai')">AI &amp; Browsers</button>
+            <button class="pill" data-filter="dev" onclick="setFilter('dev')">Dev Caches</button>
+            <button class="pill" data-filter="orphan" onclick="setFilter('orphan')">Old Leftovers</button>
+          </div>
+          <div class="toolbar-right">
+            <button class="btn btn-sm" id="btn-select-all-scanner" onclick="toggleSelectAllVisible('scanner')">Select All</button>
+            <div class="search-wrap" id="wrap-scanner-search">
+              <input class="search-input" id="scanner-search" type="text" placeholder="Search app or folder..." oninput="onSearchInput('scanner-search', renderScannerTable)">
+              <span class="search-kbd">Ctrl+K</span>
+              <button class="search-clear" type="button" title="Clear search" aria-label="Clear search" onclick="clearSearch('scanner-search', renderScannerTable)">&times;</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="scanner-body">
+          <div class="empty">
+            <h3>Ready to scan your C: drive</h3>
+            <p>Quick Scan checks temp folders, browser &amp; app caches, AI tools, leftover updaters, and developer package caches in seconds.</p>
+            <button class="btn btn-primary" onclick="startScan('quick')">Run Quick Scan</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: OLD UPDATES -->
+      <section class="tab-panel" id="tab-updates">
+        <div class="section-head">
+          <div>
+            <h2>Old Updates &amp; Setups</h2>
+            <div class="sub">Superseded app versions, leftover updaters, old setup files, and developer package caches.</div>
+          </div>
+          <button class="btn btn-sm" id="btn-select-all-updates" onclick="toggleSelectAllVisible('updates')">Select All</button>
+        </div>
+        <div id="updates-body">
+          <div class="empty">
+            <h3>No update data yet</h3>
+            <p>Run a scan to spot leftover updaters and old installer files.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: LARGEST FILES -->
+      <section class="tab-panel" id="tab-topfiles">
+        <div class="section-head">
+          <div>
+            <h2>Top 50 Largest Files</h2>
+            <div class="sub">Run Full C: Scan for drive-wide coverage; Quick Scan shows largest cache files.</div>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+            <button class="btn btn-sm" id="btn-select-all-topfiles" onclick="toggleSelectAllVisible('topfiles')">Select All</button>
+            <div class="search-wrap" id="wrap-topfiles-search">
+              <input class="search-input" id="topfiles-search" type="text" placeholder="Filter file or extension..." oninput="onSearchInput('topfiles-search', renderTopFilesTable)">
+              <span class="search-kbd">Ctrl+K</span>
+              <button class="search-clear" type="button" title="Clear search" aria-label="Clear search" onclick="clearSearch('topfiles-search', renderTopFilesTable)">&times;</button>
+            </div>
+          </div>
+        </div>
+        <div id="topfiles-body">
+          <div class="empty">
+            <h3>No file rankings yet</h3>
+            <p>Run a scan to see your largest files ranked by size.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: INSTALLED APPS -->
+      <section class="tab-panel" id="tab-apps">
+        <div class="section-head">
+          <div>
+            <h2>Installed Apps</h2>
+            <div class="sub">Win32 and Microsoft Store apps mapped to their folders, plus possible leftovers.</div>
+          </div>
+          <div class="search-wrap" id="wrap-apps-search">
+            <input class="search-input" id="apps-search" type="text" placeholder="Search apps or folders..." oninput="onSearchInput('apps-search', renderAppsView)">
+            <span class="search-kbd">Ctrl+K</span>
+            <button class="search-clear" type="button" title="Clear search" aria-label="Clear search" onclick="clearSearch('apps-search', renderAppsView)">&times;</button>
+          </div>
+        </div>
+        <div id="apps-body">
+          <div class="empty">
+            <h3>No app inventory yet</h3>
+            <p>Run a scan to discover installed apps and spot leftover folders.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 5: HISTORY (+ collapsed advanced rules) -->
+      <section class="tab-panel" id="tab-rules">
+        <div class="section-head">
+          <div>
+            <h2>History</h2>
+            <div class="sub">Log of permanently deleted caches and items sent to the Recycle Bin.</div>
+          </div>
+          <button class="btn btn-sm" id="btn-clear-history" disabled onclick="openClearHistoryModal()">Clear History</button>
+        </div>
+        <div id="history-body" style="margin-bottom:22px;"></div>
+
+        <div id="ignored-body" style="margin-bottom:22px;"></div>
+
+        <details class="table-card" style="padding:14px 16px;">
+          <summary style="cursor:pointer; font-size:13px; color:var(--muted); font-weight:500;">
+            Advanced: Edit Safety Rules (rules.json)
+          </summary>
+          <div style="margin-top:12px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; margin-bottom:10px; gap:10px;">
+              <span class="sub">Customize which folders count as Safe, Review First, or Protected.</span>
+              <div style="display:flex; gap:8px;">
+                <button class="btn btn-sm" onclick="loadRulesEditor()">Reload</button>
+                <button class="btn btn-sm btn-primary" onclick="saveRulesEditor()">Save Rules</button>
+              </div>
+            </div>
+            <textarea class="rules-editor" id="rules-textarea" spellcheck="false"></textarea>
+          </div>
+        </details>
+      </section>
+    </div>
+  </main>
+</div>
+
+<!-- Sticky Action Bar -->
+<div class="sticky-bar" id="sticky-bar">
+  <div class="sticky-summary">
+    <strong id="sel-count">0 selected</strong>
+    <span style="font-weight:600; color:var(--text);" id="sel-size">0 MB</span>
+    <span class="sticky-meta" id="sel-breakdown"></span>
+  </div>
+  <div style="display:flex; gap:8px;">
+    <button class="btn btn-sm" onclick="clearSelection()">Uncheck All</button>
+    <button class="btn btn-primary" onclick="openDryRunModal()">Review &amp; Clean</button>
+  </div>
+</div>
+
+<!-- Review Before Cleaning Modal -->
+<div class="modal-backdrop" id="dry-run-modal">
+  <div class="modal">
+    <div class="modal-head">
+      <h3>Review Before Cleaning</h3>
+      <button class="btn btn-sm btn-ghost" onclick="closeModal('dry-run-modal')">Close</button>
+    </div>
+    <div class="modal-body" id="dry-run-body"></div>
+    <div class="modal-foot">
+      <button class="btn" onclick="closeModal('dry-run-modal')">Cancel</button>
+      <button class="btn btn-danger" id="btn-confirm-clean" onclick="proceedFromDryRun()">Clean Selected</button>
+    </div>
+  </div>
+</div>
+
+<!-- Caution Extra Confirmation Modal -->
+<div class="modal-backdrop" id="caution-modal">
+  <div class="modal" style="max-width:520px;">
+    <div class="modal-head">
+      <h3 style="color:var(--caution-fg);">Confirm Review First Items</h3>
+      <button class="btn btn-sm btn-ghost" onclick="closeModal('caution-modal')">Close</button>
+    </div>
+    <div class="modal-body">
+      <div class="warn-box" id="caution-summary-text"></div>
+      <p style="font-size:12.5px; color:var(--muted);">
+        <strong>Safe</strong> items will be <strong>permanently deleted</strong> immediately. <strong>Review First</strong> items will be sent to the <strong>Windows Recycle Bin</strong> so you can restore them if needed.
+      </p>
+      <label style="display:flex; align-items:flex-start; gap:9px; font-size:12.5px; cursor:pointer;">
+        <input type="checkbox" id="caution-ack-check" style="margin-top:2px;" onchange="toggleCautionBtn()">
+        <span>I understand the difference and want to proceed with cleaning these items.</span>
+      </label>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" onclick="closeModal('caution-modal')">Cancel</button>
+      <button class="btn btn-caution" id="btn-exec-caution" disabled onclick="executeClean(true)">Confirm &amp; Clean</button>
+    </div>
+  </div>
+</div>
+
+<!-- Empty Recycle Bin Modal -->
+<div class="modal-backdrop" id="empty-bin-modal">
+  <div class="modal" style="max-width:440px;">
+    <div class="modal-head">
+      <h3>Empty Recycle Bin?</h3>
+      <button class="btn btn-sm btn-ghost" onclick="closeModal('empty-bin-modal')">Close</button>
+    </div>
+    <div class="modal-body">
+      <div class="err-box" id="empty-bin-text">This will permanently remove all items currently in the Windows Recycle Bin.</div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" onclick="closeModal('empty-bin-modal')">Cancel</button>
+      <button class="btn btn-danger" onclick="confirmEmptyBin()">Empty Recycle Bin</button>
+    </div>
+  </div>
+</div>
+
+<!-- Clear History Modal -->
+<div class="modal-backdrop" id="clear-history-modal">
+  <div class="modal" style="max-width:440px;">
+    <div class="modal-head">
+      <h3>Clear Cleanup History?</h3>
+      <button class="btn btn-sm btn-ghost" onclick="closeModal('clear-history-modal')">Close</button>
+    </div>
+    <div class="modal-body">
+      <p style="font-size:13px; color:var(--muted);">This removes past cleanup log entries from the History tab. It does not affect your files, Recycle Bin, or hidden folders.</p>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" onclick="closeModal('clear-history-modal')">Cancel</button>
+      <button class="btn btn-danger" onclick="confirmClearHistory()">Clear History</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const state = {
+  results: null,
+  filter: "all",
+  sortCol: "size_bytes",
+  sortDir: -1,
+  selected: new Map(), // path -> {path, name, tier, size_bytes, app_name}
+  lastDryRun: null,
+  pollTimer: null,
+};
+
+function fmtBytes(bytes) {
+  const b = Number(bytes || 0);
+  if (b === 0) return "0 B";
+  const units = ["B", "KB", "MB", "GB", "TB"];
+  const i = Math.min(units.length - 1, Math.floor(Math.log(Math.abs(b)) / Math.log(1024)));
+  const val = b / Math.pow(1024, i);
+  return `${val >= 100 || i === 0 ? val.toFixed(0) : val.toFixed(val >= 10 ? 1 : 2)} ${units[i]}`;
+}
+
+function fmtDelta(bytes, isNew) {
+  if (isNew) return `<span class="delta-pos">New (+${fmtBytes(bytes)})</span>`;
+  if (!bytes) return `<span class="delta-zero">—</span>`;
+  if (bytes > 0) return `<span class="delta-pos">+${fmtBytes(bytes)}</span>`;
+  return `<span class="delta-neg">-${fmtBytes(Math.abs(bytes))}</span>`;
+}
+
+function esc(s) {
+  return String(s ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function tierBadge(tier) {
+  if (tier === "safe") return `<span class="badge badge-safe">Safe</span>`;
+  if (tier === "red") return `<span class="badge badge-red">Protected</span>`;
+  return `<span class="badge badge-caution">Review First</span>`;
+}
+
+const COPY_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`;
+const FOLDER_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>`;
+const REFRESH_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>`;
+const HIDE_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>`;
+
+function showToast(msg) {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(showToast._t);
+  showToast._t = setTimeout(() => el.classList.remove("show"), 3200);
+}
+
+async function copyPath(p) {
+  try {
+    await navigator.clipboard.writeText(p);
+    showToast("Path copied to clipboard.");
+  } catch {
+    showToast("Could not copy path.");
+  }
+}
+
+function switchTab(tab) {
+  document.querySelectorAll(".nav-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
+  document.querySelectorAll(".tab-panel").forEach(p => p.classList.toggle("active", p.id === `tab-${tab}`));
+  if (tab === "rules") {
+    loadRulesEditor();
+    loadHistory();
+    loadIgnored();
+  }
+}
+
+function updateDiskBar(disk) {
+  if (!disk || !disk.total_bytes) return;
+  const pct = disk.used_percent || 0;
+  document.getElementById("disk-title").textContent = `C: Drive (${pct}% used)`;
+  document.getElementById("disk-stats").textContent = `${fmtBytes(disk.used_bytes)} / ${fmtBytes(disk.total_bytes)} (${fmtBytes(disk.free_bytes)} free)`;
+  const bar = document.getElementById("disk-bar");
+  bar.style.width = `${Math.min(100, pct)}%`;
+  bar.classList.toggle("warn", pct >= 80 && pct < 92);
+  bar.classList.toggle("crit", pct >= 92);
+}
+
+function updateRecycleBinUI(rb) {
+  const el = document.getElementById("rb-size");
+  const btn = document.getElementById("btn-empty-rb");
+  if (!el || !rb) return;
+  state.recycleBin = rb;
+  el.textContent = rb.size_bytes > 0 ? fmtBytes(rb.size_bytes) : "Empty";
+  if (btn) btn.disabled = !(rb.size_bytes > 0 || rb.item_count > 0);
+}
+
+async function fetchStatus() {
+  try {
+    const r = await fetch("/api/status");
+    const d = await r.json();
+    updateDiskBar(d.disk);
+    if (d.recycle_bin) updateRecycleBinUI(d.recycle_bin);
+    const wrap = document.getElementById("progress-wrap");
+    if (d.scanning) {
+      wrap.classList.add("active");
+      document.getElementById("progress-msg").textContent = d.message || "Scanning...";
+      document.getElementById("progress-pct").textContent = `${d.progress || 0}%`;
+      document.getElementById("progress-fill").style.width = `${d.progress || 0}%`;
+      document.getElementById("progress-path").textContent = d.current_path || "";
+      document.getElementById("btn-quick-scan").disabled = true;
+      document.getElementById("btn-full-scan").disabled = true;
+      schedulePoll(450);
+    } else {
+      const wasActive = wrap.classList.contains("active");
+      wrap.classList.remove("active");
+      document.getElementById("btn-quick-scan").disabled = false;
+      document.getElementById("btn-full-scan").disabled = false;
+      if (d.error) showToast(`Scan error: ${d.error}`);
+      if (wasActive && d.has_results) {
+        await fetchResults();
+        showToast("Scan complete.");
+      }
+    }
+  } catch (e) {
+    console.error(e);
+  }
+}
+
+function schedulePoll(ms) {
+  clearTimeout(state.pollTimer);
+  state.pollTimer = setTimeout(fetchStatus, ms);
+}
+
+async function startScan(mode) {
+  const endpoint = mode === "full" ? "/api/scan/full" : "/api/scan/quick";
+  const r = await fetch(endpoint, { method: "POST" });
+  const d = await r.json();
+  if (!d.ok) {
+    showToast(d.message || "Could not start scan.");
+    return;
+  }
+  state.selected.clear();
+  updateStickyBar();
+  schedulePoll(200);
+}
+
+async function cancelScan() {
+  await fetch("/api/scan/cancel", { method: "POST" });
+  showToast("Stopping scan...");
+}
+
+async function fetchResults() {
+  const r = await fetch("/api/results");
+  const d = await r.json();
+  updateDiskBar(d.disk);
+  if (d.empty) return;
+  state.results = d;
+
+  const t = d.totals || {};
+  document.getElementById("scan-meta").textContent =
+    `${d.mode === "full" ? "Full C: Scan" : "Quick Scan"} • ${d.timestamp} • ${d.elapsed_seconds}s`;
+  document.getElementById("kpi-safe").textContent = fmtBytes(t.safe_bytes);
+  document.getElementById("kpi-caution").textContent = fmtBytes(t.caution_bytes);
+  document.getElementById("kpi-delta").textContent = t.prev_timestamp
+    ? `${t.delta_bytes >= 0 ? "+" : "-"}${fmtBytes(Math.abs(t.delta_bytes))}`
+    : "Baseline";
+  document.getElementById("kpi-prev-ts").textContent = t.prev_timestamp
+    ? `vs ${t.prev_timestamp}`
+    : "First snapshot saved";
+  const appsSum = d.apps_summary || {};
+  document.getElementById("kpi-apps").textContent = appsSum.total_count || 0;
+  document.getElementById("kpi-orphans").textContent =
+    `${appsSum.win32_count || 0} Win32 • ${appsSum.uwp_count || 0} Store • ${t.orphan_count || 0} leftovers`;
+
+  document.getElementById("cnt-scanner").textContent = (d.entries || []).length;
+  document.getElementById("cnt-updates").textContent = ((d.updates || {}).items || []).length;
+  document.getElementById("cnt-topfiles").textContent = (d.top_files || []).length;
+  document.getElementById("cnt-apps").textContent = appsSum.total_count || 0;
+
+  renderScannerTable();
+  renderUpdatesTable();
+  renderTopFilesTable();
+  renderAppsView();
+}
+
+function getFilteredScannerRows() {
+  if (!state.results || !(state.results.entries || []).length) return [];
+  const q = (document.getElementById("scanner-search").value || "").trim().toLowerCase();
+  const rows = state.results.entries.filter(e => {
+    if (state.filter === "safe" && e.tier !== "safe") return false;
+    if (state.filter === "caution" && e.tier !== "caution") return false;
+    if (state.filter === "red" && e.tier !== "red") return false;
+    if (state.filter === "ai" && !e.is_ai_core) return false;
+    if (state.filter === "dev" && !e.is_dev_cache) return false;
+    if (state.filter === "orphan" && !e.is_orphan) return false;
+    if (q) {
+      const hay = `${e.name} ${e.app_name} ${e.path} ${e.reason} ${e.category}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+  rows.sort((a, b) => {
+    const col = state.sortCol;
+    const va = a[col] ?? "";
+    const vb = b[col] ?? "";
+    if (typeof va === "number" && typeof vb === "number") return (va - vb) * state.sortDir;
+    return String(va).localeCompare(String(vb)) * state.sortDir;
+  });
+  return rows;
+}
+
+function getFilteredTopFiles() {
+  const files = (state.results || {}).top_files || [];
+  const q = (document.getElementById("topfiles-search").value || "").trim().toLowerCase();
+  return files.filter(f => !q || `${f.name} ${f.ext} ${f.path}`.toLowerCase().includes(q));
+}
+
+function getSelectableForTab(tab) {
+  if (tab === "scanner") {
+    return getFilteredScannerRows()
+      .filter(e => e.tier !== "red")
+      .map(e => ({ path: e.path, name: e.name, tier: e.tier, size_bytes: e.size_bytes, app_name: e.app_name }));
+  }
+  if (tab === "updates") {
+    return (((state.results || {}).updates || {}).items || [])
+      .filter(u => u.tier !== "red")
+      .map(u => ({ path: u.stale_item, name: u.app, tier: u.tier, size_bytes: u.size_bytes, app_name: u.app }));
+  }
+  if (tab === "topfiles") {
+    return getFilteredTopFiles()
+      .filter(f => f.tier !== "red")
+      .map(f => ({ path: f.path, name: f.name, tier: f.tier, size_bytes: f.size_bytes, app_name: f.name }));
+  }
+  return [];
+}
+
+function updateSelectAllBtn(tab) {
+  const btn = document.getElementById(`btn-select-all-${tab}`);
+  const hdr = document.getElementById(`hdr-check-${tab}`);
+  const items = getSelectableForTab(tab);
+  const allSelected = items.length > 0 && items.every(i => state.selected.has(i.path));
+  if (btn) btn.textContent = allSelected ? "Uncheck All" : "Select All";
+  if (hdr) {
+    hdr.checked = allSelected;
+    hdr.indeterminate = !allSelected && items.some(i => state.selected.has(i.path));
+  }
+}
+
+function toggleSelectAllVisible(tab) {
+  const items = getSelectableForTab(tab);
+  if (!items.length) {
+    showToast("No selectable items in this view.");
+    return;
+  }
+  const allSelected = items.every(i => state.selected.has(i.path));
+  if (allSelected) {
+    items.forEach(i => state.selected.delete(i.path));
+  } else {
+    items.forEach(i => state.selected.set(i.path, i));
+  }
+  updateStickyBar();
+  renderScannerTable();
+  renderUpdatesTable();
+  renderTopFilesTable();
+}
+
+function setFilter(f) {
+  state.filter = f;
+  document.querySelectorAll("#filter-pills .pill").forEach(p => p.classList.toggle("active", p.dataset.filter === f));
+  renderScannerTable();
+}
+
+function sortBy(col) {
+  if (state.sortCol === col) state.sortDir *= -1;
+  else { state.sortCol = col; state.sortDir = col === "size_bytes" || col === "delta_bytes" ? -1 : 1; }
+  renderScannerTable();
+}
+
+function toggleSelect(path, name, tier, size_bytes, app_name, checked) {
+  if (tier === "red") return;
+  if (checked) state.selected.set(path, { path, name, tier, size_bytes, app_name });
+  else state.selected.delete(path);
+  updateStickyBar();
+  updateSelectAllBtn("scanner");
+  updateSelectAllBtn("updates");
+  updateSelectAllBtn("topfiles");
+}
+
+function clearSelection() {
+  state.selected.clear();
+  updateStickyBar();
+  renderScannerTable();
+  renderUpdatesTable();
+  renderTopFilesTable();
+}
+
+function updateStickyBar() {
+  const count = state.selected.size;
+  let total = 0, safeCount = 0, cautionCount = 0;
+  state.selected.forEach(v => {
+    total += (v.size_bytes || 0);
+    if (v.tier === "safe") safeCount++;
+    else cautionCount++;
+  });
+  document.getElementById("sel-count").textContent = `${count} selected`;
+  document.getElementById("sel-size").textContent = fmtBytes(total);
+  const parts = [];
+  if (safeCount) parts.push(`${safeCount} perm delete`);
+  if (cautionCount) parts.push(`${cautionCount} Recycle Bin`);
+  document.getElementById("sel-breakdown").textContent = parts.length ? `(${parts.join(" • ")})` : "";
+  document.getElementById("sticky-bar").classList.toggle("visible", count > 0);
+}
+
+function selectDevCachesPreset() {
+  if (!state.results) {
+    showToast("Run a Quick Scan first.");
+    return;
+  }
+  let added = 0;
+  (state.results.entries || []).forEach(e => {
+    if (e.is_dev_cache && e.tier === "safe") {
+      state.selected.set(e.path, {
+        path: e.path, name: e.name, tier: e.tier, size_bytes: e.size_bytes, app_name: e.app_name
+      });
+      added++;
+    }
+  });
+  ((state.results.updates || {}).items || []).forEach(u => {
+    if (u.kind === "Dev Package Cache" && u.tier === "safe") {
+      state.selected.set(u.stale_item, {
+        path: u.stale_item, name: u.app, tier: u.tier, size_bytes: u.size_bytes, app_name: u.app
+      });
+      added++;
+    }
+  });
+  updateStickyBar();
+  renderScannerTable();
+  renderUpdatesTable();
+  showToast(added ? `Selected ${added} Safe developer cache item(s).` : "No Safe developer caches found.");
+}
+
+async function openExplorer(path) {
+  const r = await fetch("/api/open-explorer", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ path }),
+  });
+  const d = await r.json();
+  if (!d.ok) showToast(d.error || "Could not open Explorer.");
+}
+
+function renderScannerTable() {
+  const container = document.getElementById("scanner-body");
+  if (!state.results || !(state.results.entries || []).length) return;
+  const rows = getFilteredScannerRows();
+
+  if (!rows.length) {
+    container.innerHTML = `<div class="empty"><h3>No matching folders</h3><p>Try clearing the search box or switching filters.</p></div>`;
+    updateSelectAllBtn("scanner");
+    return;
+  }
+
+  const si = col => state.sortCol === col ? `<span class="sort-ind">${state.sortDir > 0 ? "▲" : "▼"}</span>` : "";
+
+  container.innerHTML = `
+    <div class="table-card">
+      <table>
+        <thead>
+          <tr>
+            <th class="no-sort" style="width:40px;"><input type="checkbox" id="hdr-check-scanner" onclick="toggleSelectAllVisible('scanner')" title="Select all visible"></th>
+            <th onclick="sortBy('app_name')">App / Folder${si('app_name')}</th>
+            <th onclick="sortBy('tier')">Safety${si('tier')}</th>
+            <th onclick="sortBy('size_bytes')">Size${si('size_bytes')}</th>
+            <th onclick="sortBy('delta_bytes')">Change${si('delta_bytes')}</th>
+            <th onclick="sortBy('modified')">Modified${si('modified')}</th>
+            <th class="no-sort" style="width:162px;">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${rows.map(e => {
+            const checked = state.selected.has(e.path) ? "checked" : "";
+            const disabled = e.tier === "red" ? "disabled title='Protected folder'" : "";
+            const tags = [
+              e.is_orphan ? `<span class="badge badge-tag">Leftover?</span>` : "",
+              e.is_dev_cache ? `<span class="badge badge-tag">Dev</span>` : "",
+              e.truncated ? `<span class="badge badge-tag">Sampled</span>` : "",
+            ].join("");
+            const encodedArgs = JSON.stringify([e.path, e.name, e.tier, e.size_bytes, e.app_name]);
+            const jp = JSON.stringify(e.path);
+            return `
+              <tr>
+                <td><input type="checkbox" ${checked} ${disabled} onchange='toggleSelect(...${esc(encodedArgs)}, this.checked)'></td>
+                <td>
+                  <div class="name-main">${esc(e.app_name || e.name)}${tags}</div>
+                  <div class="path-row">
+                    <span class="path-text mono" title="${esc(e.path)}">${esc(e.path)}</span>
+                    <button class="copy-btn" title="Copy path" onclick='copyPath(${esc(jp)})'>${COPY_SVG}</button>
+                  </div>
+                  <div class="reason-text">${esc(e.reason)}</div>
+                </td>
+                <td>${tierBadge(e.tier)}</td>
+                <td class="mono">${fmtBytes(e.size_bytes)}</td>
+                <td>${fmtDelta(e.delta_bytes, e.is_new)}</td>
+                <td class="mono" style="color:var(--muted);">${esc(e.modified || "—")}</td>
+                <td>
+                  <div class="row-actions">
+                    <button class="btn btn-sm" onclick='openExplorer(${esc(jp)})'>${FOLDER_SVG} Open</button>
+                    <button class="icon-btn" title="Re-measure size" onclick='remeasureRow(${esc(jp)}, this)'>${REFRESH_SVG}</button>
+                    <button class="icon-btn" title="Hide / ignore forever" onclick='ignorePath(${esc(jp)})'>${HIDE_SVG}</button>
+                  </div>
+                </td>
+              </tr>`;
+          }).join("")}
+        </tbody>
+      </table>
+    </div>`;
+  renderTopHogs();
+  updateSelectAllBtn("scanner");
+}
+
+function renderUpdatesTable() {
+  const container = document.getElementById("updates-body");
+  const items = ((state.results || {}).updates || {}).items || [];
+  if (!items.length) {
+    container.innerHTML = `<div class="empty"><h3>No old updates or setups found</h3><p>Your updater, Temp, and Downloads folders look clean.</p></div>`;
+    updateSelectAllBtn("updates");
+    return;
+  }
+  container.innerHTML = `
+    <div class="table-card">
+      <table>
+        <thead>
+          <tr>
+            <th class="no-sort" style="width:40px;"><input type="checkbox" id="hdr-check-updates" onclick="toggleSelectAllVisible('updates')" title="Select all"></th>
+            <th>Type / App</th>
+            <th>Current / Source</th>
+            <th>Stale Item</th>
+            <th>Safety</th>
+            <th>Size</th>
+            <th class="no-sort">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${items.map(u => {
+            const checked = state.selected.has(u.stale_item) ? "checked" : "";
+            const encodedArgs = JSON.stringify([u.stale_item, u.app, u.tier, u.size_bytes, u.app]);
+            return `
+              <tr>
+                <td><input type="checkbox" ${checked} onchange='toggleSelect(...${esc(encodedArgs)}, this.checked)'></td>
+                <td>
+                  <div class="name-main">${esc(u.app)}</div>
+                  <div class="reason-text">${esc(u.kind)}</div>
+                </td>
+                <td class="mono" style="color:var(--safe-fg);">${esc(u.current_version)}</td>
+                <td>
+                  <div class="mono" style="font-size:12px;">${esc(u.stale_label)}</div>
+                  <div class="path-row">
+                    <span class="path-text mono" title="${esc(u.stale_item)}">${esc(u.stale_item)}</span>
+                    <button class="copy-btn" title="Copy path" onclick='copyPath(${esc(JSON.stringify(u.stale_item))})'>${COPY_SVG}</button>
+                  </div>
+                </td>
+                <td>${tierBadge(u.tier)}</td>
+                <td class="mono">${fmtBytes(u.size_bytes)}</td>
+                <td><button class="btn btn-sm" onclick='openExplorer(${esc(JSON.stringify(u.stale_item))})'>${FOLDER_SVG} Explorer</button></td>
+              </tr>`;
+          }).join("")}
+        </tbody>
+      </table>
+    </div>`;
+  updateSelectAllBtn("updates");
+}
+
+function renderTopFilesTable() {
+  const container = document.getElementById("topfiles-body");
+  if (!(state.results || {}).top_files || !state.results.top_files.length) return;
+  const rows = getFilteredTopFiles();
+
+  if (!rows.length) {
+    container.innerHTML = `<div class="empty"><h3>No matching files</h3><p>Try clearing the filter text.</p></div>`;
+    updateSelectAllBtn("topfiles");
+    return;
+  }
+
+  container.innerHTML = `
+    <div class="table-card">
+      <table>
+        <thead>
+          <tr>
+            <th class="no-sort" style="width:40px;"><input type="checkbox" id="hdr-check-topfiles" onclick="toggleSelectAllVisible('topfiles')" title="Select all visible"></th>
+            <th class="no-sort">#</th>
+            <th class="no-sort">File</th>
+            <th class="no-sort">Safety</th>
+            <th class="no-sort">Size</th>
+            <th class="no-sort">Modified</th>
+            <th class="no-sort">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${rows.map((f, idx) => {
+            const checked = state.selected.has(f.path) ? "checked" : "";
+            const disabled = f.tier === "red" ? "disabled" : "";
+            const encodedArgs = JSON.stringify([f.path, f.name, f.tier, f.size_bytes, f.name]);
+            return `
+              <tr>
+                <td><input type="checkbox" ${checked} ${disabled} onchange='toggleSelect(...${esc(encodedArgs)}, this.checked)'></td>
+                <td class="mono" style="color:var(--subtle);">${idx + 1}</td>
+                <td>
+                  <div class="name-main">${esc(f.name)}</div>
+                  <div class="path-row">
+                    <span class="path-text mono" title="${esc(f.path)}">${esc(f.path)}</span>
+                    <button class="copy-btn" title="Copy path" onclick='copyPath(${esc(JSON.stringify(f.path))})'>${COPY_SVG}</button>
+                  </div>
+                </td>
+                <td>${tierBadge(f.tier)}</td>
+                <td class="mono">${fmtBytes(f.size_bytes)}</td>
+                <td class="mono" style="color:var(--muted);">${esc(f.modified)}</td>
+                <td><button class="btn btn-sm" onclick='openExplorer(${esc(JSON.stringify(f.path))})'>${FOLDER_SVG} Explorer</button></td>
+              </tr>`;
+          }).join("")}
+        </tbody>
+      </table>
+    </div>`;
+  updateSelectAllBtn("topfiles");
+}
+
+function renderAppsView() {
+  const container = document.getElementById("apps-body");
+  const sum = (state.results || {}).apps_summary;
+  if (!sum) return;
+  const q = (document.getElementById("apps-search").value || "").trim().toLowerCase();
+
+  const orphans = (sum.orphan_candidates || []).filter(o => !q || `${o.name} ${o.path}`.toLowerCase().includes(q));
+  const apps = (sum.apps || []).filter(a => !q || `${a.name} ${a.publisher} ${(a.folders || []).join(" ")}`.toLowerCase().includes(q));
+
+  let html = "";
+  if (orphans.length) {
+    html += `
+      <div class="section-head" style="margin-top:4px; margin-bottom:10px;">
+        <h3 style="font-size:15px; font-weight:700; color:var(--caution-fg);">Possible Leftovers (${orphans.length})</h3>
+      </div>
+      <div class="table-card" style="margin-bottom:22px;">
+        <table>
+          <thead><tr><th class="no-sort">Folder</th><th class="no-sort">Location</th><th class="no-sort">Est. Size</th><th class="no-sort">Action</th></tr></thead>
+          <tbody>
+            ${orphans.slice(0, 60).map(o => `
+              <tr>
+                <td>
+                  <div class="name-main">${esc(o.name)}</div>
+                  <div class="path-row">
+                    <span class="path-text mono" title="${esc(o.path)}">${esc(o.path)}</span>
+                    <button class="copy-btn" title="Copy path" onclick='copyPath(${esc(JSON.stringify(o.path))})'>${COPY_SVG}</button>
+                  </div>
+                </td>
+                <td class="mono" style="color:var(--muted);">${esc(o.root)}</td>
+                <td class="mono">${o.size_bytes ? fmtBytes(o.size_bytes) : "—"}</td>
+                <td><button class="btn btn-sm" onclick='openExplorer(${esc(JSON.stringify(o.path))})'>${FOLDER_SVG} Explorer</button></td>
+              </tr>`).join("")}
+          </tbody>
+        </table>
+      </div>`;
+  }
+
+  html += `
+    <div class="section-head" style="margin-bottom:10px;">
+      <h3 style="font-size:15px; font-weight:700;">Installed Apps (${apps.length})</h3>
+    </div>
+    <div class="table-card">
+      <table>
+        <thead><tr><th class="no-sort">App</th><th class="no-sort">Source</th><th class="no-sort">Version</th><th class="no-sort">Mapped Folders</th></tr></thead>
+        <tbody>
+          ${apps.map(a => `
+            <tr>
+              <td>
+                <div class="name-main">${esc(a.name)}</div>
+                <div class="reason-text">${esc(a.publisher || "")}</div>
+              </td>
+              <td><span class="badge badge-tag">${esc(a.source)}</span></td>
+              <td class="mono" style="color:var(--muted);">${esc(a.version || "—")}</td>
+              <td>
+                ${(a.folders || []).length
+                  ? a.folders.map(p => `<div class="mono" style="font-size:11px; color:var(--muted);">${esc(p)}</div>`).join("")
+                  : `<span style="color:var(--subtle); font-size:11.5px;">No mapped AppData folder</span>`}
+              </td>
+            </tr>`).join("")}
+        </tbody>
+      </table>
+    </div>`;
+  container.innerHTML = html;
+}
+
+async function openDryRunModal() {
+  if (!state.selected.size) return;
+  const items = Array.from(state.selected.values());
+  const r = await fetch("/api/clean/dry-run", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ items }),
+  });
+  const d = await r.json();
+  if (!d.ok) {
+    showToast(d.error || "Could not prepare preview.");
+    return;
+  }
+  const s = d.summary;
+  state.lastDryRun = s;
+
+  const body = document.getElementById("dry-run-body");
+  body.innerHTML = `
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; background:var(--bg); padding:14px 16px; border-radius:10px; border:1px solid var(--border);">
+      <div>
+        <div style="font-size:11.5px; color:var(--muted);">Estimated Space to Free</div>
+        <div style="font-size:24px; font-weight:800; letter-spacing:-0.03em; color:var(--safe-fg);">${fmtBytes(s.total_bytes)}</div>
+      </div>
+      <div style="text-align:right; font-size:12px; color:var(--muted); line-height:1.6;">
+        <div><strong style="color:var(--safe-fg);">${s.safe_count} Safe</strong> &rarr; Permanent delete (${fmtBytes(s.safe_bytes)})</div>
+        <div><strong style="color:var(--caution-fg);">${s.caution_count} Review First</strong> &rarr; Recycle Bin (${fmtBytes(s.caution_bytes)})</div>
+      </div>
+    </div>
+    ${s.safe_count > 0 ? `<div class="err-box"><strong>Permanent delete:</strong> Safe items bypass the Recycle Bin and are deleted immediately to free C: space right away.</div>` : ""}
+    ${s.has_locks ? `<div class="warn-box"><strong>App currently running:</strong> Some selected folders belong to apps that are open right now. Close them if you want locked files cleaned too.</div>` : ""}
+    ${s.blocked.length ? `<div class="err-box"><strong>Blocked (${s.blocked.length}):</strong> Protected folders were automatically removed from this list.</div>` : ""}
+    <div class="dry-list">
+      ${s.items.map(i => `
+        <div class="dry-row">
+          <div style="min-width:0;">
+            <div>
+              ${tierBadge(i.tier)}
+              <strong style="margin-left:4px;">${esc(i.name)}</strong>
+              <span class="badge badge-tag">${i.tier === "safe" ? "Perm delete" : "Recycle Bin"}</span>
+              ${i.running_processes.length ? `<span class="badge badge-tag" style="color:var(--caution-fg);">Open: ${esc(i.running_processes.join(", "))}</span>` : ""}
+            </div>
+            <div class="mono" style="color:var(--muted); font-size:11px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:2px;">${esc(i.path)}</div>
+          </div>
+          <div class="mono" style="white-space:nowrap;">${fmtBytes(i.size_bytes)}</div>
+        </div>`).join("")}
+    </div>
+  `;
+
+  const btn = document.getElementById("btn-confirm-clean");
+  btn.disabled = s.item_count === 0;
+  if (s.caution_count > 0) {
+    btn.className = "btn btn-caution";
+    btn.textContent = "Continue to Confirm";
+  } else {
+    btn.className = "btn btn-danger";
+    btn.textContent = `Permanently Delete (${s.safe_count})`;
+  }
+  document.getElementById("dry-run-modal").classList.add("open");
+}
+
+function proceedFromDryRun() {
+  const s = state.lastDryRun;
+  if (!s || !s.item_count) return;
+  closeModal("dry-run-modal");
+  if (s.caution_count > 0) {
+    document.getElementById("caution-summary-text").textContent =
+      `This batch has ${s.caution_count} Review First item(s) (${fmtBytes(s.caution_bytes)} → Recycle Bin)` +
+      (s.safe_count > 0 ? ` and ${s.safe_count} Safe item(s) (${fmtBytes(s.safe_bytes)} → permanently deleted).` : ".");
+    document.getElementById("caution-ack-check").checked = false;
+    document.getElementById("btn-exec-caution").disabled = true;
+    document.getElementById("caution-modal").classList.add("open");
+  } else {
+    executeClean(false);
+  }
+}
+
+function toggleCautionBtn() {
+  document.getElementById("btn-exec-caution").disabled = !document.getElementById("caution-ack-check").checked;
+}
+
+async function executeClean(confirmCaution) {
+  const s = state.lastDryRun;
+  if (!s) return;
+  closeModal("caution-modal");
+  const r = await fetch("/api/clean/execute", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ items: s.items, confirm_caution: confirmCaution }),
+  });
+  const d = await r.json();
+  if (!d.ok) {
+    showToast(d.error || "Cleanup failed.");
+    return;
+  }
+  const failCount = (d.failed || []).length;
+  const parts = [];
+  if (d.perm_count) parts.push(`${d.perm_count} deleted permanently`);
+  if (d.bin_count) parts.push(`${d.bin_count} moved to Recycle Bin`);
+  showToast(`Done (${fmtBytes(d.reclaimed_bytes)}): ${parts.join(", ") || "0 items"}` + (failCount ? ` • ${failCount} skipped/locked.` : "."));
+  state.selected.clear();
+  updateStickyBar();
+  if (d.recycle_bin) updateRecycleBinUI(d.recycle_bin);
+  await fetchResults();
+  await fetchStatus();
+}
+
+async function loadRulesEditor() {
+  const r = await fetch("/api/rules");
+  const d = await r.json();
+  document.getElementById("rules-textarea").value = JSON.stringify(d, null, 2);
+}
+
+async function saveRulesEditor() {
+  let parsed;
+  try {
+    parsed = JSON.parse(document.getElementById("rules-textarea").value);
+  } catch (e) {
+    showToast(`Invalid JSON: ${e.message}`);
+    return;
+  }
+  const r = await fetch("/api/rules", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(parsed),
+  });
+  const d = await r.json();
+  if (d.ok) showToast("Saved rules.json (backup saved).");
+  else showToast(d.error || "Failed to save rules.json.");
+}
+
+async function loadHistory() {
+  const r = await fetch("/api/history");
+  const d = await r.json();
+  const items = d.items || [];
+  const el = document.getElementById("history-body");
+  const clearBtn = document.getElementById("btn-clear-history");
+  if (clearBtn) clearBtn.disabled = items.length === 0;
+  if (!items.length) {
+    el.innerHTML = `<div class="empty"><h3>No cleanup history yet</h3><p>Your cleaned items will appear here after you run a cleanup.</p></div>`;
+    return;
+  }
+  el.innerHTML = `
+    <div class="table-card">
+      <table>
+        <thead><tr><th class="no-sort">Timestamp</th><th class="no-sort">Perm Deleted</th><th class="no-sort">Recycle Bin</th><th class="no-sort">Skipped</th><th class="no-sort">Total Size</th></tr></thead>
+        <tbody>
+          ${items.map((h, idx) => `
+            <tr class="hist-row" onclick="toggleHistDetail(${idx})" title="Click to expand details">
+              <td class="mono">${esc(h.timestamp)}</td>
+              <td>${h.perm_count ?? h.succeeded_count ?? 0}</td>
+              <td>${h.bin_count ?? 0}</td>
+              <td style="color:${h.failed_count ? 'var(--caution-fg)' : 'var(--subtle)'};">${h.failed_count || 0}</td>
+              <td class="mono" style="color:var(--safe-fg);">${fmtBytes(h.reclaimed_bytes)}</td>
+            </tr>
+            <tr class="hist-detail" id="hist-detail-${idx}">
+              <td colspan="5">
+                <div class="hist-detail-inner">
+                  ${(h.errors || []).length ? `<div style="color:var(--red-fg); font-weight:600;">Skipped / Locked (${h.errors.length})</div>` + h.errors.map(err => `<div class="hist-chip err"><span>${esc(err.path)}</span><span>${esc(err.error)}</span></div>`).join("") : ""}
+                  ${(h.items || []).length ? `<div style="color:var(--muted); font-weight:600; margin-top:4px;">Cleaned (${h.items.length})</div>` + h.items.slice(0, 15).map(it => `<div class="hist-chip"><span>${esc(it.path)}</span><span>${esc(it.method === "permanent_delete" ? "Perm" : "Bin")} &bull; ${fmtBytes(it.size_bytes)}</span></div>`).join("") : `<span style="color:var(--subtle);">No item details recorded.</span>`}
+                </div>
+              </td>
+            </tr>`).join("")}
+        </tbody>
+      </table>
+    </div>`;
+}
+
+function openClearHistoryModal() {
+  document.getElementById("clear-history-modal").classList.add("open");
+}
+
+async function confirmClearHistory() {
+  closeModal("clear-history-modal");
+  const r = await fetch("/api/history/clear", { method: "POST" });
+  const d = await r.json();
+  if (!d.ok) {
+    showToast(d.error || "Could not clear history.");
+    return;
+  }
+  showToast("Cleanup history cleared.");
+  await loadHistory();
+}
+
+function toggleHistDetail(idx) {
+  const row = document.getElementById(`hist-detail-${idx}`);
+  if (row) row.classList.toggle("open");
+}
+
+function renderTopHogs() {
+  const card = document.getElementById("top-hogs-card");
+  const body = document.getElementById("top-hogs-body");
+  if (!card || !body || !state.results) return;
+  const candidates = (state.results.entries || [])
+    .filter(e => e.tier !== "red" && e.category !== "C:\\ Top-Level" && e.size_bytes > 0)
+    .sort((a, b) => b.size_bytes - a.size_bytes)
+    .slice(0, 5);
+  if (!candidates.length) {
+    card.classList.remove("visible");
+    return;
+  }
+  const maxSz = candidates[0].size_bytes || 1;
+  body.innerHTML = candidates.map(c => {
+    const pct = Math.max(3, Math.round((c.size_bytes / maxSz) * 100));
+    const label = c.app_name || c.name;
+    return `
+      <div class="hog-row" title="${esc(c.path)}" onclick='jumpToSearch(${esc(JSON.stringify(c.name))})'>
+        <div class="hog-name">${esc(label)}</div>
+        <div class="hog-track"><div class="hog-fill ${c.tier === "safe" ? "safe" : "caution"}" style="width:${pct}%"></div></div>
+        <div class="hog-size">${fmtBytes(c.size_bytes)}</div>
+      </div>`;
+  }).join("");
+  card.classList.add("visible");
+}
+
+function onSearchInput(inputId, renderFn) {
+  const inp = document.getElementById(inputId);
+  const wrap = document.getElementById(`wrap-${inputId}`);
+  if (wrap && inp) wrap.classList.toggle("has-value", inp.value.length > 0);
+  if (typeof renderFn === "function") renderFn();
+}
+
+function clearSearch(inputId, renderFn) {
+  const inp = document.getElementById(inputId);
+  if (inp) {
+    inp.value = "";
+    inp.focus();
+  }
+  onSearchInput(inputId, renderFn);
+}
+
+function jumpToSearch(term) {
+  setFilter("all");
+  const inp = document.getElementById("scanner-search");
+  if (inp) {
+    inp.value = term;
+    onSearchInput("scanner-search", renderScannerTable);
+  }
+}
+
+async function remeasureRow(path, btn) {
+  if (btn) btn.classList.add("spinning");
+  try {
+    const r = await fetch("/api/remeasure", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ path }),
+    });
+    const d = await r.json();
+    if (!d.ok) {
+      showToast(d.error || "Could not re-measure.");
+      return;
+    }
+    showToast(d.exists ? `Updated size: ${fmtBytes(d.size_bytes)}` : "Folder no longer exists — removed.");
+    await fetchResults();
+  } finally {
+    if (btn) btn.classList.remove("spinning");
+  }
+}
+
+async function ignorePath(path) {
+  const r = await fetch("/api/ignore", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ path, action: "add" }),
+  });
+  const d = await r.json();
+  if (!d.ok) {
+    showToast(d.error || "Could not hide path.");
+    return;
+  }
+  state.selected.delete(path);
+  updateStickyBar();
+  showToast("Hidden from scans (restore anytime in History).");
+  await fetchResults();
+}
+
+async function loadIgnored() {
+  const r = await fetch("/api/rules");
+  const d = await r.json();
+  const list = d.ignored_paths || [];
+  const el = document.getElementById("ignored-body");
+  if (!el) return;
+  if (!list.length) { el.innerHTML = ""; return; }
+  el.innerHTML = `
+    <div class="section-head" style="margin-bottom:10px;">
+      <div>
+        <h3 style="font-size:15px; font-weight:700;">Hidden / Ignored Folders (${list.length})</h3>
+        <div class="sub">Skipped during future scans until restored.</div>
+      </div>
+    </div>
+    <div class="table-card">
+      <table>
+        <tbody>
+          ${list.map(p => `
+            <tr>
+              <td class="mono">${esc(p)}</td>
+              <td style="width:110px; text-align:right;"><button class="btn btn-sm" onclick='restoreIgnored(${esc(JSON.stringify(p))})'>Restore</button></td>
+            </tr>`).join("")}
+        </tbody>
+      </table>
+    </div>`;
+}
+
+async function restoreIgnored(path) {
+  const r = await fetch("/api/ignore", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ path, action: "remove" }),
+  });
+  const d = await r.json();
+  if (d.ok) {
+    showToast("Restored — run Quick Scan to include it again.");
+    loadIgnored();
+  }
+}
+
+function openEmptyBinModal() {
+  const rb = state.recycleBin || { size_bytes: 0, item_count: 0 };
+  document.getElementById("empty-bin-text").textContent =
+    `This will permanently delete ${rb.item_count} item(s) (${fmtBytes(rb.size_bytes)}) currently in the Windows Recycle Bin.`;
+  document.getElementById("empty-bin-modal").classList.add("open");
+}
+
+async function confirmEmptyBin() {
+  closeModal("empty-bin-modal");
+  const r = await fetch("/api/recycle-bin/empty", { method: "POST" });
+  const d = await r.json();
+  if (!d.ok) {
+    showToast(d.error || "Could not empty Recycle Bin.");
+    return;
+  }
+  if (d.recycle_bin) updateRecycleBinUI(d.recycle_bin);
+  if (d.disk) updateDiskBar(d.disk);
+  showToast(`Recycle Bin emptied (freed ${fmtBytes(d.freed_bytes)}).`);
+}
+
+function toggleSidebar() {
+  const root = document.getElementById("app-root");
+  const collapsed = root.classList.toggle("collapsed");
+  const btn = document.getElementById("sidebar-toggle");
+  if (btn) btn.title = collapsed ? "Expand sidebar" : "Collapse sidebar";
+  try { localStorage.setItem("sidebar_collapsed", collapsed ? "1" : "0"); } catch {}
+}
+
+function closeModal(id) { document.getElementById(id).classList.remove("open"); }
+
+// Modal backdrop click & keyboard shortcuts (Esc, Ctrl+K)
+document.querySelectorAll(".modal-backdrop").forEach(bd => {
+  bd.addEventListener("click", e => {
+    if (e.target === bd) bd.classList.remove("open");
+  });
+});
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape") {
+    document.querySelectorAll(".modal-backdrop.open").forEach(m => m.classList.remove("open"));
+  } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+    e.preventDefault();
+    const activePanel = document.querySelector(".tab-panel.active");
+    const search = activePanel ? activePanel.querySelector(".search-input") : null;
+    if (search) { search.focus(); search.select(); }
+  }
+});
+
+try {
+  if (localStorage.getItem("sidebar_collapsed") === "1") {
+    document.getElementById("app-root").classList.add("collapsed");
+    const btn = document.getElementById("sidebar-toggle");
+    if (btn) btn.title = "Expand sidebar";
+  }
+} catch {}
+
+fetchStatus();
+fetchResults();
+</script>
+</body>
+</html>
